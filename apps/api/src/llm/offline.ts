@@ -1,0 +1,92 @@
+/**
+ * A deterministic, no-network provider for tests and for running the app
+ * without an API key. Embeddings are hashed word counts; "answers" are the
+ * source sentences that share the most words with the question. It is clearly
+ * labelled as demo mode in the UI; it is not meant to be smart.
+ */
+import { createHash } from 'node:crypto';
+import type { ChatRequest, LlmProvider } from './types.js';
+
+const STOP = new Set(
+  'a an and are as at be by can do does for from has have how i in is it its me my of on or our that the their this to was we what when where which who why will with you your'.split(
+    ' ',
+  ),
+);
+
+export function tokens(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter((t) => t.length > 1 && !STOP.has(t))
+    .map((t) => (t.length > 4 ? t.replace(/(ing|ed|es|s)$/, '') : t));
+}
+
+function hashIndex(token: string, dims: number): number {
+  return createHash('md5').update(token).digest().readUInt32BE(0) % dims;
+}
+
+function embedOne(text: string, dims: number): number[] {
+  const v = new Array<number>(dims).fill(0);
+  for (const t of tokens(text)) v[hashIndex(t, dims)]! += 1;
+  const norm = Math.hypot(...v) || 1;
+  return v.map((x) => x / norm);
+}
+
+interface ParsedSource {
+  n: number;
+  text: string;
+}
+
+function parseSources(prompt: string): ParsedSource[] {
+  const out: ParsedSource[] = [];
+  for (const m of prompt.matchAll(/<source id="(\d+)"[^>]*>([\s\S]*?)<\/source>/g)) {
+    out.push({ n: Number(m[1]), text: m[2]!.trim() });
+  }
+  return out;
+}
+
+function extractiveAnswer(prompt: string): string {
+  const question = /Question:\s*([\s\S]*)$/.exec(prompt)?.[1] ?? '';
+  const q = new Set(tokens(question));
+  if (q.size === 0) return 'NOT_FOUND';
+  const scored: { n: number; sentence: string; score: number }[] = [];
+  for (const source of parseSources(prompt)) {
+    for (const sentence of source.text.split(/(?<=[.!?])\s+|\n+/)) {
+      const words = tokens(sentence);
+      const score = words.filter((w) => q.has(w)).length / Math.sqrt(words.length + 1);
+      if (score > 0) scored.push({ n: source.n, sentence: sentence.trim(), score });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored.slice(0, 2).filter((s) => s.score >= 0.4);
+  if (best.length === 0) return 'NOT_FOUND';
+  return best.map((s) => `${s.sentence.replace(/[.!?]?$/, '.')} [${s.n}]`).join(' ');
+}
+
+function overview(prompt: string): string {
+  const text = prompt.replace(/^[\s\S]*?<document>/, '').replace(/<\/document>[\s\S]*$/, '');
+  const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.split(' ').length > 5);
+  const counts = new Map<string, number>();
+  for (const t of tokens(text)) if (t.length > 4) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const topics = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t);
+  return JSON.stringify({
+    summary: sentences.slice(0, 2).join(' ').slice(0, 400) || 'Summary unavailable in demo mode.',
+    keyTopics: topics,
+    suggestedQuestions: topics.slice(0, 3).map((t) => `What does the document say about ${t}?`),
+  });
+}
+
+export function createOffline(dimensions: number): LlmProvider {
+  return {
+    name: 'offline',
+    async embed(texts) {
+      return texts.map((t) => embedOne(t, dimensions));
+    },
+    async stream(req: ChatRequest, onToken) {
+      const answer = extractiveAnswer(req.prompt);
+      for (const piece of answer.match(/\S+\s*/g) ?? []) onToken(piece);
+      return answer;
+    },
+    async complete(req: ChatRequest) {
+      return req.json ? overview(req.prompt) : extractiveAnswer(req.prompt);
+    },
+  };
+}
