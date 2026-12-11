@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import type { Health } from '@docchat/shared';
 import { authRouter } from './auth.js';
 import { getDb } from './db/index.js';
+import { documentsRouter } from './documents/routes.js';
 import { errorHandler } from './http.js';
 import { getLlm } from './llm/index.js';
 
@@ -21,6 +22,7 @@ export function createApp(): express.Express {
   });
 
   app.use('/api/auth', authRouter());
+  app.use('/api/documents', documentsRouter());
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
