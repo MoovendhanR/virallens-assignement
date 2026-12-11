@@ -16,3 +16,6 @@ data/
 .DS_Store
 Thumbs.db
 *.log
+
+# local tool config
+.claude/
