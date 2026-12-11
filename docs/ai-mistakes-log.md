@@ -22,3 +22,24 @@ Kept while building, so the README can point to real examples rather than recons
 - **Why it was wrong:** asked "How much is the annual premium for the Basic plan?", it answered with the table's *header row* (which contains "annual premium") instead of the Basic row. It also cut "Rs. 50,000" in half at "Rs." and preferred a short sentence that repeated "cover" twice over the maternity sentence.
 - **How it was caught:** by asking the sample handbook real questions and reading the answers, not just checking that tests passed (they did).
 - **Fix:** table rows are turned into "Column: value" sentences, abbreviations do not end sentences, and scoring counts distinct matching terms.
+
+## 4. A model that new accounts can no longer use
+
+- **What the AI wrote:** `gemini-2.5-flash` as the default chat model, with `thinkingConfig: { thinkingBudget: 0 }`.
+- **Why it was wrong:** the model was current in the AI's training data, but the API now refuses it for new
+  accounts (404 "no longer available to new users"), and Gemini 3 models reject `thinkingBudget: 0` as an
+  invalid argument; they take `thinkingLevel` instead.
+- **How it was caught:** the first call with a real key. The offline provider had kept every test green.
+  The fix was chosen by listing the models the key can use and timing each one, not by trusting the
+  error message's suggestion: `gemini-3.5-flash-lite` with `thinkingLevel: 'minimal'`.
+
+## 5. A cut-off answer that would have been saved as complete
+
+- **What the AI wrote:** a streaming parser that returned whatever text had arrived when the stream ended.
+- **Why it was wrong:** in the first real run one answer ended mid-sentence: "The room rent limit for the
+  Plus plan is". It still had a valid citation, so it was saved with status `ok`, a confident,
+  incomplete answer, exactly what the brief says is worse than none.
+- **How it was caught:** by reading the real answers line by line. The cause could not be reproduced
+  (the same question completed twice afterwards), so the fix does not depend on it: any stream that does
+  not end with `finishReason: STOP` is now an error the user can retry, and nothing is saved. A test
+  covers it.

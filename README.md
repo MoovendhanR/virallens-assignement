@@ -29,7 +29,7 @@ A banner in the app says so.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | API on :4000 and web on :3000 with hot reload |
-| `npm test` | 29 API tests on an in-memory Postgres (no key, no network) |
+| `npm test` | 31 API tests on an in-memory Postgres (no key, no network) |
 | `npm run typecheck` | Type-checks all three packages |
 
 Set `DATABASE_URL` to use an external Postgres with the `vector` extension (e.g. Neon) instead of the
@@ -52,7 +52,7 @@ upload ─► detect type by content ─► store original (Postgres bytea) ─�
 question ─► (follow-up? rewrite into a standalone query)
          ─► hybrid search over *current versions only*, under row-level security
                vector top 24  +  Postgres full-text top 24  ─► Reciprocal Rank Fusion ─► top 8
-         ─► gemini-2.5-flash with numbered sources, streamed over SSE
+         ─► gemini-3.5-flash-lite with numbered sources, streamed over SSE
          ─► server checks citations: invalid [n] stripped, none valid = "unverified",
             NOT_FOUND = clear refusal
 ```
@@ -135,8 +135,10 @@ answers only from sources, delete means gone, check installed library versions b
 passed every test, but when I asked the sample handbook *"How much is the annual premium for the Basic
 plan?"* it answered with the table's **header row**, because the header contains the words "annual
 premium". Tests checked the pipeline, not whether the answer was right. It was caught by reading real
-answers to real questions, and fixed by turning each table row into "Column: value" text. The other
-two were outdated library APIs (PGlite, pdf.js), caught by running the code and by strict type checks.
+answers to real questions, and fixed by turning each table row into "Column: value" text. The others:
+outdated library APIs (PGlite, pdf.js) and a Gemini model no longer open to new accounts, all caught
+by running real code; and a streamed answer cut off mid-sentence that would have been saved as complete,
+now treated as an error unless the model reports a normal finish.
 
 ## Project layout
 

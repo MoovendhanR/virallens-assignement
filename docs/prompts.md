@@ -40,7 +40,7 @@ Why:
   `unverified`.
 - **Source labels carry document, version, page and section,** so the model can say "the v2 handbook,
   page 3" and so table chunks keep their meaning.
-- **Temperature 0.1, no "thinking" budget.** The task is reading, not reasoning; lower latency matters more.
+- **Temperature 0.1, minimal thinking.** The task is reading, not reasoning; lower latency matters more.
 
 ## 2. Follow-up rewriting
 
