@@ -94,7 +94,13 @@ function extractiveAnswer(prompt: string): string {
 }
 
 function overview(prompt: string): string {
-  const text = prompt.replace(/^[\s\S]*?<document>/, '').replace(/<\/document>[\s\S]*$/, '');
+  // prose only: Markdown headings and table rows make poor summary sentences and skew topics
+  const text = prompt
+    .replace(/^[\s\S]*?<document>/, '')
+    .replace(/<\/document>[\s\S]*$/, '')
+    .split('\n')
+    .filter((line) => !/^\s*(#|\|)/.test(line))
+    .join('\n');
   const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.split(' ').length > 5);
   const counts = new Map<string, number>();
   for (const t of tokens(text)) if (t.length > 4) counts.set(t, (counts.get(t) ?? 0) + 1);
