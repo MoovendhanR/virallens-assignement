@@ -9,6 +9,9 @@ RAG is built from scratch: no LangChain, LlamaIndex or hosted "chat with docs" s
 
 ---
 
+**Live demo:** https://docchat-ukgt.onrender.com (free tier: the first visit after a quiet spell takes
+about 50 seconds while the server wakes up).
+
 ## Run it
 
 **One command** (Node 20.19+; nothing else to install, Postgres is embedded):
