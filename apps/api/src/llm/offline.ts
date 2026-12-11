@@ -115,6 +115,7 @@ function overview(prompt: string): string {
 export function createOffline(dimensions: number): LlmProvider {
   return {
     name: 'offline',
+    embedModel: `offline-hash@${dimensions}`,
     async embed(texts) {
       return texts.map((t) => embedOne(t, dimensions));
     },

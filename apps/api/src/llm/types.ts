@@ -13,6 +13,8 @@ export interface ChatRequest {
 /** The two things RAG needs from a model provider. */
 export interface LlmProvider {
   name: 'gemini' | 'offline';
+  /** Identifies the embedding space. Vectors from different models must never be compared. */
+  embedModel: string;
   embed(texts: string[], kind: EmbedKind): Promise<number[][]>;
   /** Streams the answer; calls onToken for each piece and resolves with the full text. */
   stream(req: ChatRequest, onToken: (text: string) => void): Promise<string>;

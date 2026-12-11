@@ -78,6 +78,7 @@ export function createGemini(opts: GeminiOptions): LlmProvider {
 
   return {
     name: 'gemini',
+    embedModel: `gemini/${opts.embedModel}@${opts.dimensions}`,
 
     async embed(texts: string[], kind: EmbedKind) {
       const out: number[][] = [];

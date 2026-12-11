@@ -159,12 +159,19 @@ async function processVersion(job: ClaimedVersion): Promise<void> {
     );
     if (!doc || !self) return; // document or version deleted meanwhile
 
-    const meta = [job.id, parsed.pageCount, chunks.length, parsed.pagesWithoutText, overview ? JSON.stringify(overview) : null];
+    const meta = [
+      job.id,
+      parsed.pageCount,
+      chunks.length,
+      parsed.pagesWithoutText,
+      overview ? JSON.stringify(overview) : null,
+      getLlm().embedModel,
+    ];
     if (doc.current_no !== null && doc.current_no > self.version_no) {
       // A newer version already became current; this one is outdated on arrival.
       await tx.query(
         `UPDATE document_versions SET status = 'superseded', progress = 100, page_count = $2, chunk_count = $3,
-           pages_without_text = $4, overview = $5, ready_at = now(), locked_at = NULL WHERE id = $1`,
+           pages_without_text = $4, overview = $5, embed_model = $6, ready_at = now(), locked_at = NULL WHERE id = $1`,
         meta,
       );
       await tx.query(`DELETE FROM files WHERE version_id = $1`, [job.id]);
@@ -174,7 +181,7 @@ async function processVersion(job: ClaimedVersion): Promise<void> {
     await insertChunks(tx, job, chunks, vectors);
     await tx.query(
       `UPDATE document_versions SET status = 'ready', progress = 100, page_count = $2, chunk_count = $3,
-         pages_without_text = $4, overview = $5, ready_at = now(), locked_at = NULL WHERE id = $1`,
+         pages_without_text = $4, overview = $5, embed_model = $6, ready_at = now(), locked_at = NULL WHERE id = $1`,
       meta,
     );
     await tx.query(`UPDATE documents SET current_version_id = $2, updated_at = now() WHERE id = $1`, [
@@ -228,6 +235,40 @@ export async function drainQueue(): Promise<number> {
   }
 }
 
+/**
+ * Re-embeds current versions whose vectors came from a different embedding
+ * model (e.g. documents uploaded in offline demo mode before a Gemini key was
+ * added). Vectors from two models live in unrelated spaces, so comparing them
+ * would make vector search silently return noise. Chunk text is unchanged;
+ * only embeddings are recomputed. Exported for tests.
+ */
+export async function reembedOutdated(): Promise<number> {
+  const llm = getLlm();
+  const versions = await getDb().query<{ id: string; title: string }>(
+    `SELECT v.id, d.title FROM documents d JOIN document_versions v ON v.id = d.current_version_id
+      WHERE v.embed_model IS DISTINCT FROM $1`,
+    [llm.embedModel],
+  );
+  for (const version of versions) {
+    const chunks = await getDb().query<{ id: string; heading: string | null; content: string }>(
+      `SELECT id, heading, content FROM chunks WHERE version_id = $1 ORDER BY ordinal`,
+      [version.id],
+    );
+    for (let i = 0; i < chunks.length; i += EMBED_BATCH) {
+      const batch = chunks.slice(i, i + EMBED_BATCH);
+      const vectors = await llm.embed(batch.map((c) => embeddingText(version.title, c)), 'document');
+      await getDb().transaction(async (tx) => {
+        for (let j = 0; j < batch.length; j++) {
+          await tx.query(`UPDATE chunks SET embedding = $2::vector WHERE id = $1`, [batch[j]!.id, toVectorLiteral(vectors[j]!)]);
+        }
+      });
+    }
+    await getDb().query(`UPDATE document_versions SET embed_model = $2 WHERE id = $1`, [version.id, llm.embedModel]);
+  }
+  if (versions.length) console.log(`[ingest] re-embedded ${versions.length} document(s) for ${llm.embedModel}`);
+  return versions.length;
+}
+
 /** Puts versions left 'processing' by a crash or restart back in the queue. */
 async function recoverStale(olderThanMinutes: number): Promise<void> {
   const rows = await getDb().query(
@@ -268,6 +309,8 @@ function tick(): void {
 export async function startWorker(): Promise<void> {
   // Single instance: anything 'processing' at boot was interrupted by the restart.
   await recoverStale(0);
+  // In the background: the app is usable meanwhile (keyword search still works).
+  void reembedOutdated().catch((err) => console.error('[ingest] re-embedding failed', err));
   timer = setInterval(tick, POLL_MS);
   timer.unref();
   tick();

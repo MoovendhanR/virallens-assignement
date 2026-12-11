@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS document_versions (
   ready_at            timestamptz,
   UNIQUE (document_id, version_no)
 );
+-- Which embedding model produced this version's vectors (added after the first release).
+ALTER TABLE document_versions ADD COLUMN IF NOT EXISTS embed_model text;
 CREATE INDEX IF NOT EXISTS versions_document_idx ON document_versions (document_id);
 CREATE INDEX IF NOT EXISTS versions_queue_idx ON document_versions (status, run_after);
 
