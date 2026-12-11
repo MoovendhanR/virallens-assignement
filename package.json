@@ -1,0 +1,24 @@
+{
+  "name": "virallens-docchat",
+  "private": true,
+  "description": "Chat with your own documents: private, versioned, cited answers with retrieval-augmented generation.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "build": "npm run build -w packages/shared && npm run build -w apps/api && npm run build -w apps/web",
+    "start": "npm run build && concurrently -n api,web -c cyan,magenta \"npm run start -w apps/api\" \"npm run start -w apps/web\"",
+    "start:prod": "concurrently -n api,web -c cyan,magenta \"npm run start -w apps/api\" \"npm run start -w apps/web\"",
+    "test": "npm run test -w apps/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
