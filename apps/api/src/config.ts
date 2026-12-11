@@ -30,7 +30,7 @@ export const config = {
   dataDir: process.env.DATA_DIR ?? fileURLToPath(new URL('../../../data/pglite', import.meta.url)),
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || null,
-    chatModel: process.env.GEMINI_CHAT_MODEL ?? 'gemini-2.5-flash',
+    chatModel: process.env.GEMINI_CHAT_MODEL ?? 'gemini-3.5-flash-lite',
     embedModel: process.env.GEMINI_EMBED_MODEL ?? 'gemini-embedding-001',
   },
   /** Must match vector(768) in schema.sql */

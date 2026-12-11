@@ -1,7 +1,7 @@
 /**
  * Google Gemini over its REST API (no SDK, so the request shape is visible).
  * Embeddings: gemini-embedding-001 truncated to 768 dims with task types for
- * documents vs queries. Chat: gemini-2.5-flash with SSE streaming.
+ * documents vs queries. Chat: gemini-3.5-flash-lite with SSE streaming.
  */
 import type { ChatRequest, EmbedKind, LlmProvider } from './types.js';
 
@@ -69,7 +69,8 @@ export function createGemini(opts: GeminiOptions): LlmProvider {
       generationConfig: {
         temperature: req.temperature ?? 0.1,
         // Thinking adds latency; grounded answering over given sources does not need it.
-        thinkingConfig: { thinkingBudget: 0 },
+        // (Gemini 3 models take thinkingLevel; the older thinkingBudget: 0 is rejected.)
+        thinkingConfig: { thinkingLevel: 'minimal' },
         ...(req.json ? { responseMimeType: 'application/json' } : {}),
       },
     };
@@ -106,6 +107,7 @@ export function createGemini(opts: GeminiOptions): LlmProvider {
       const decoder = new TextDecoder();
       let buffer = '';
       let full = '';
+      let finishReason: string | undefined;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -116,14 +118,20 @@ export function createGemini(opts: GeminiOptions): LlmProvider {
           buffer = buffer.slice(newline + 1);
           if (!line.startsWith('data:')) continue;
           const payload = JSON.parse(line.slice(5)) as {
-            candidates?: { content?: { parts?: { text?: string }[] } }[];
+            candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
           };
+          finishReason = payload.candidates?.[0]?.finishReason ?? finishReason;
           const text = payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
           if (text) {
             full += text;
             onToken(text);
           }
         }
+      }
+      // A cut-off answer can read as complete and confident ("The limit is"), so
+      // anything but a normal finish is an error the user can retry, never an answer.
+      if (finishReason !== 'STOP') {
+        throw new GeminiError(`Answer stream ended early (finishReason: ${finishReason ?? 'none'})`, 502);
       }
       return full;
     },

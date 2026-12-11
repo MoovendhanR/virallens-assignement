@@ -92,6 +92,25 @@ describe('answering end to end', () => {
     }
   });
 
+  it('does not save an answer whose stream was cut off', async () => {
+    setLlm({
+      ...createOffline(768),
+      async stream(_req, onToken) {
+        onToken('The room rent limit for the Plus plan is');
+        throw new Error('Answer stream ended early (finishReason: none)');
+      },
+    });
+    try {
+      const res = await ask(alice, 'What is the room rent limit for Plus?');
+      expect(res.events.at(-1)?.type).toBe('error');
+      expect(res.message).toBeUndefined();
+      const conv = (await alice.get(`/api/conversations/${res.conversationId}`)).body.conversation;
+      expect(conv.messages.filter((m: { role: string }) => m.role === 'assistant')).toEqual([]);
+    } finally {
+      setLlm(createOffline(768));
+    }
+  });
+
   it('streams an uncited model answer but saves it as unverified', async () => {
     setLlm({
       ...createOffline(768),
