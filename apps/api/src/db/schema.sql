@@ -44,11 +44,18 @@ CREATE TABLE IF NOT EXISTS document_versions (
   chunk_count         integer,
   pages_without_text  integer[] NOT NULL DEFAULT '{}',
   overview            jsonb,
+  -- The versions table doubles as the ingestion queue: the worker claims
+  -- 'queued' rows with FOR UPDATE SKIP LOCKED, so an upload and its job are
+  -- created in the same transaction and can never get out of step.
+  attempts            integer NOT NULL DEFAULT 0,
+  run_after           timestamptz NOT NULL DEFAULT now(),
+  locked_at           timestamptz,
   created_at          timestamptz NOT NULL DEFAULT now(),
   ready_at            timestamptz,
   UNIQUE (document_id, version_no)
 );
 CREATE INDEX IF NOT EXISTS versions_document_idx ON document_versions (document_id);
+CREATE INDEX IF NOT EXISTS versions_queue_idx ON document_versions (status, run_after);
 
 -- Original uploads live in the database, not on disk: deleting a document is one
 -- transaction, and the app stays stateless for hosting.
@@ -102,21 +109,6 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages (conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS messages_documents_idx ON messages USING gin (document_ids);
-
--- Background ingestion queue (Postgres-backed; no Redis needed).
--- Not user content, so it is not under RLS; only the worker reads it.
-CREATE TABLE IF NOT EXISTS jobs (
-  id         bigserial PRIMARY KEY,
-  version_id uuid NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
-  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  status     text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed')),
-  attempts   integer NOT NULL DEFAULT 0,
-  run_after  timestamptz NOT NULL DEFAULT now(),
-  locked_at  timestamptz,
-  last_error text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS jobs_pick_idx ON jobs (status, run_after);
 
 -- ---------- row-level security ----------
 

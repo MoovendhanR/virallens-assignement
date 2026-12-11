@@ -2,9 +2,11 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { getDb } from './db/index.js';
 import { migrate } from './db/migrate.js';
+import { startWorker, stopWorker } from './ingest/worker.js';
 import { getLlm } from './llm/index.js';
 
 await migrate();
+await startWorker();
 const app = createApp();
 const server = app.listen(config.port, () => {
   console.log(
@@ -17,6 +19,7 @@ const server = app.listen(config.port, () => {
 
 async function shutdown() {
   server.close();
+  await stopWorker();
   await getDb().close();
   process.exit(0);
 }
