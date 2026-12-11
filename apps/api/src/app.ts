@@ -25,6 +25,21 @@ export function createApp(): express.Express {
     res.json(health);
   });
 
+  // Temporary: measures how many proxies sit in front of the API on Render, as
+  // the express-rate-limit docs recommend. Shows callers only their own request.
+  app.get('/api/_proxy-check', (req, res) => {
+    res.json({
+      ip: req.ip,
+      ips: req.ips,
+      trustProxy: app.get('trust proxy'),
+      xForwardedFor: req.headers['x-forwarded-for'] ?? null,
+      xRealIp: req.headers['x-real-ip'] ?? null,
+      trueClientIp: req.headers['true-client-ip'] ?? null,
+      cfConnectingIp: req.headers['cf-connecting-ip'] ?? null,
+      socket: req.socket.remoteAddress,
+    });
+  });
+
   app.use('/api/auth', authRouter());
   app.use('/api/documents', documentsRouter());
   app.use('/api/conversations', chatRouter());
