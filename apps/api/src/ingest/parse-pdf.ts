@@ -161,7 +161,7 @@ function findRepeatedMargins(pages: { lines: Line[]; height: number }[]): Set<st
 
 export async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
   // pdf.js takes ownership of the buffer it is given, so pass a copy.
-  const task = getDocument({ data: data.slice(), useSystemFonts: true, isEvalSupported: false });
+  const task = getDocument({ data: data.slice(), useSystemFonts: true });
   let pdf;
   try {
     pdf = await task.promise;
