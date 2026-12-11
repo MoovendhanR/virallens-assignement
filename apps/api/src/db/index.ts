@@ -28,9 +28,11 @@ export interface Database extends Queryable {
 
 function pgDatabase(url: string): Database {
   const pool = new pg.Pool({
-    connectionString: url,
+    // Hosted Postgres (Neon) hands out sslmode=require; ask for full certificate
+    // verification explicitly, which is what pg does today and will not silently
+    // weaken in pg 9.
+    connectionString: url.replace(/sslmode=(require|prefer|verify-ca)\b/, 'sslmode=verify-full'),
     max: 10,
-    ssl: /sslmode=require|neon\.tech/.test(url) ? { rejectUnauthorized: false } : undefined,
   });
   const wrap = (client: pg.Pool | pg.PoolClient): Queryable => ({
     async query<T>(sql: string, params: unknown[] = []) {
