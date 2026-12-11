@@ -17,8 +17,9 @@ services:
         value: production
       - key: API_PORT
         value: "4000"
+      # Cloudflare -> Render load balancer -> Next.js proxy -> API (measured on Render)
       - key: TRUST_PROXY_HOPS
-        value: "2"
+        value: "3"
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL

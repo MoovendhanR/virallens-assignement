@@ -12,9 +12,10 @@ import { getLlm } from './llm/index.js';
 export function createApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
-  // Requests reach the API through the Next.js proxy (one hop), and on Render also
-  // through Render's load balancer (TRUST_PROXY_HOPS=2). Getting this right gives
-  // each visitor their own rate limit instead of one shared by everyone.
+  // Requests reach the API through the Next.js proxy (one hop). On Render they
+  // also pass Cloudflare and Render's load balancer (measured: TRUST_PROXY_HOPS=3).
+  // Getting this right gives each visitor their own rate limit instead of one
+  // shared by everyone, and a forged X-Forwarded-For cannot pick the key.
   app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
@@ -23,21 +24,6 @@ export function createApp(): express.Express {
   app.get('/api/health', (_req, res) => {
     const health: Health = { ok: true, aiProvider: getLlm().name, database: getDb().kind };
     res.json(health);
-  });
-
-  // Temporary: measures how many proxies sit in front of the API on Render, as
-  // the express-rate-limit docs recommend. Shows callers only their own request.
-  app.get('/api/_proxy-check', (req, res) => {
-    res.json({
-      ip: req.ip,
-      ips: req.ips,
-      trustProxy: app.get('trust proxy'),
-      xForwardedFor: req.headers['x-forwarded-for'] ?? null,
-      xRealIp: req.headers['x-real-ip'] ?? null,
-      trueClientIp: req.headers['true-client-ip'] ?? null,
-      cfConnectingIp: req.headers['cf-connecting-ip'] ?? null,
-      socket: req.socket.remoteAddress,
-    });
   });
 
   app.use('/api/auth', authRouter());
