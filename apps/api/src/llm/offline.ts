@@ -15,7 +15,7 @@ const STOP = new Set(
 
 export function tokens(text: string): string[] {
   return (text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
-    .filter((t) => t.length > 1 && !STOP.has(t))
+    .filter((t) => (t.length > 1 || /\d/.test(t)) && !STOP.has(t))
     .map((t) => (t.length > 4 ? t.replace(/(ing|ed|es|s)$/, '') : t));
 }
 
@@ -43,20 +43,52 @@ function parseSources(prompt: string): ParsedSource[] {
   return out;
 }
 
+/**
+ * Splits a source into candidate sentences. Headings are dropped and each
+ * table row becomes "Column: value, ..." so a row can answer on its own.
+ */
+function sentences(text: string): string[] {
+  const out: string[] = [];
+  let header: string[] | null = null;
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (line.startsWith('|')) {
+      const cells = line.slice(1, -1).split('|').map((c) => c.trim());
+      if (cells.every((c) => /^-+$/.test(c))) continue;
+      if (lines[i + 1]?.trim().startsWith('| ---')) {
+        header = cells;
+        continue;
+      }
+      out.push(cells.map((c, j) => (header?.[j] ? `${header[j]}: ${c}` : c)).join(', '));
+      continue;
+    }
+    header = null;
+    if (!line || line.startsWith('## ')) continue;
+    // split at sentence ends, but not after abbreviations like "Rs." or "No."
+    out.push(...line.split(/(?<=[.!?])(?<!\b(?:Rs|No|Nos|Dr|Mr|Mrs|vs|e\.g|i\.e|etc)\.)\s+(?=[A-Z0-9])/));
+  }
+  return out;
+}
+
 function extractiveAnswer(prompt: string): string {
   const question = /Question:\s*([\s\S]*)$/.exec(prompt)?.[1] ?? '';
   const q = new Set(tokens(question));
   if (q.size === 0) return 'NOT_FOUND';
   const scored: { n: number; sentence: string; score: number }[] = [];
   for (const source of parseSources(prompt)) {
-    for (const sentence of source.text.split(/(?<=[.!?])\s+|\n+/)) {
+    for (const sentence of sentences(source.text)) {
       const words = tokens(sentence);
-      const score = words.filter((w) => q.has(w)).length / Math.sqrt(words.length + 1);
+      const score = new Set(words.filter((w) => q.has(w))).size / Math.sqrt(words.length + 1);
       if (score > 0) scored.push({ n: source.n, sentence: sentence.trim(), score });
     }
   }
   scored.sort((a, b) => b.score - a.score);
-  const best = scored.slice(0, 2).filter((s) => s.score >= 0.4);
+  const seen = new Set<string>();
+  const unique = scored.filter((s) => !seen.has(s.sentence) && seen.add(s.sentence));
+  const top = unique[0]?.score ?? 0;
+  // the best sentence, plus a second one only if it is nearly as relevant
+  const best = unique.slice(0, 2).filter((s) => s.score >= 0.4 && s.score >= top * 0.8);
   if (best.length === 0) return 'NOT_FOUND';
   return best.map((s) => `${s.sentence.replace(/[.!?]?$/, '.')} [${s.n}]`).join(' ');
 }
