@@ -12,7 +12,10 @@ import { getLlm } from './llm/index.js';
 export function createApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // Requests reach the API through the Next.js proxy (one hop), and on Render also
+  // through Render's load balancer (TRUST_PROXY_HOPS=2). Getting this right gives
+  // each visitor their own rate limit instead of one shared by everyone.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

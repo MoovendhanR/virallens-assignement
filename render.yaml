@@ -1,0 +1,27 @@
+# Render Blueprint: New > Blueprint > pick this repo. You are asked for the two secrets.
+services:
+  - type: web
+    name: docchat
+    runtime: node
+    plan: free
+    region: singapore
+    # Dev dependencies (TypeScript, Tailwind) are needed to build.
+    buildCommand: npm ci --include=dev && npm run build
+    # Next.js serves on $PORT and proxies /api to the Express API on API_PORT.
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: "4000"
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Neon connection string (Postgres with pgvector)
+      - key: GEMINI_API_KEY
+        sync: false
