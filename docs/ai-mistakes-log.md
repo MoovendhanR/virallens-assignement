@@ -43,3 +43,22 @@ Kept while building, so the README can point to real examples rather than recons
   (the same question completed twice afterwards), so the fix does not depend on it: any stream that does
   not end with `finishReason: STOP` is now an error the user can retry, and nothing is saved. A test
   covers it.
+
+## 6. A guessed proxy count that made strangers share a rate limit
+
+- **What the AI wrote:** `TRUST_PROXY_HOPS=2` for Render, assuming a request passes Render's load balancer
+  and the Next.js proxy.
+- **Why it was wrong:** Cloudflare sits in front of Render as well. With two hops the rate limiter used a
+  Cloudflare address as the visitor's, so unrelated visitors could share one login limit.
+- **How it was caught:** on the live site, the limiter's key changed between identical requests and never
+  matched the caller's IP. A temporary endpoint showed the real `X-Forwarded-For` chain, and the value
+  became 3. Afterwards the key was stable, and a forged header did not change it.
+
+## 7. Sample files that could not show the feature they were made for
+
+- **What the AI wrote:** two versions of the sample handbook named `...-v1.pdf` and `...-v2.pdf`, and demo steps
+  saying the app would ask whether the second was a new version.
+- **Why it was wrong:** the app matches versions by file name, so it saw two unrelated documents and never
+  asked. The tests passed because they renamed the files while uploading them.
+- **How it was caught:** by comparing the demo steps with the upload code before recording the demo. The
+  samples now share one name in separate folders.
