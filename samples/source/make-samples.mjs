@@ -48,8 +48,8 @@ function handbook({ version, basicPremium, plusPremium, roomRent, waitingDays, e
 const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const v of [
-  { version: '1.0', basicPremium: '8,400', plusPremium: '14,900', roomRent: '3,000', waitingDays: 30, effective: '1 April 2026', file: 'northwind-handbook-v1.pdf' },
-  { version: '2.0', basicPremium: '9,200', plusPremium: '15,800', roomRent: '4,000', waitingDays: 15, effective: '1 October 2026', file: 'northwind-handbook-v2.pdf' },
+  { version: '1.0', basicPremium: '8,400', plusPremium: '14,900', roomRent: '3,000', waitingDays: 30, effective: '1 April 2026', file: 'v1/northwind-handbook.pdf' },
+  { version: '2.0', basicPremium: '9,200', plusPremium: '15,800', roomRent: '4,000', waitingDays: 15, effective: '1 October 2026', file: 'v2/northwind-handbook.pdf' },
 ]) {
   await page.setContent(handbook(v));
   const pdf = await page.pdf({

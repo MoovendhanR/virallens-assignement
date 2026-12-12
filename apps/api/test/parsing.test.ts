@@ -8,7 +8,7 @@ import { sample } from './helpers.js';
 
 describe('PDF parsing', () => {
   it('keeps table rows together with their columns', async () => {
-    const doc = await parsePdf(new Uint8Array(sample('northwind-handbook-v1.pdf')));
+    const doc = await parsePdf(new Uint8Array(sample('v1/northwind-handbook.pdf')));
     const table = doc.pages[0]!.blocks.find((b) => b.kind === 'table');
     expect(table && table.kind === 'table' ? table.rows.slice(0, 2) : null).toEqual([
       ['Plan', 'Annual premium', 'Sum insured', 'Room rent limit'],
@@ -17,7 +17,7 @@ describe('PDF parsing', () => {
   });
 
   it('finds headings and drops repeated page headers and footers', async () => {
-    const doc = await parsePdf(new Uint8Array(sample('northwind-handbook-v1.pdf')));
+    const doc = await parsePdf(new Uint8Array(sample('v1/northwind-handbook.pdf')));
     const text = JSON.stringify(doc.pages);
     expect(text).not.toMatch(/Page \d of \d/);
     expect(doc.pages[1]!.blocks[0]).toEqual({ kind: 'heading', text: '3. What is not covered' });
@@ -40,7 +40,7 @@ describe('chunking', () => {
   });
 
   it('records the page range and section of each chunk', async () => {
-    const chunks = chunkDocument(await parsePdf(new Uint8Array(sample('northwind-handbook-v1.pdf'))));
+    const chunks = chunkDocument(await parsePdf(new Uint8Array(sample('v1/northwind-handbook.pdf'))));
     const claims = chunks.find((c) => c.content.includes('48 hours'))!;
     expect(claims.pageStart).toBe(2);
     expect(claims.heading).toMatch(/Making a claim|What is not covered/);

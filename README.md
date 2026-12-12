@@ -22,7 +22,9 @@ npm start
 ```
 
 Open http://localhost:3000. Sample documents to try are in [`samples/`](samples/): two versions of a
-fictional insurance handbook with tables, so you can watch answers change when you upload version 2.
+fictional insurance handbook with tables. Upload `samples/v1/northwind-handbook.pdf` and ask for the
+Basic plan premium, then upload `samples/v2/northwind-handbook.pdf`. The file name is the same, so the app
+asks whether it is a new version. Choose yes, ask again, and the answer changes.
 
 **With a real model:** copy `.env.example` to `.env` and set `GEMINI_API_KEY` (free key from
 https://aistudio.google.com/apikey). Without a key the app runs in **offline demo mode**: same

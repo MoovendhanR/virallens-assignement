@@ -10,7 +10,7 @@ describe('switching embedding models', () => {
   it('re-embeds current versions indexed by a different model and keeps answering', async () => {
     const app = await setup();
     const { agent } = await signUp(app, 'Alice');
-    await upload(agent, sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+    await upload(agent, sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
     const before = await getDb().query<{ embed_model: string }>(`SELECT embed_model FROM document_versions`);
     expect(before[0]!.embed_model).toBe('offline-hash@768');
 

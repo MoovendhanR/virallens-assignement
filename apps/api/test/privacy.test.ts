@@ -14,7 +14,7 @@ describe('privacy between users', () => {
     const app = await setup();
     ({ agent: alice } = await signUp(app, 'Alice'));
     ({ agent: bob, user: { id: bobId } } = await signUp(app, 'Bob'));
-    docId = await upload(alice, sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+    docId = await upload(alice, sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
     versionId = (await alice.get(`/api/documents/${docId}`)).body.document.currentVersion.id;
   });
 

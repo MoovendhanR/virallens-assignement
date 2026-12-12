@@ -58,7 +58,7 @@ describe('answering end to end', () => {
   beforeAll(async () => {
     const app = await setup();
     ({ agent: alice } = await signUp(app, 'Alice'));
-    await upload(alice, sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+    await upload(alice, sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
   });
 
   it('cites the page an answer came from', async () => {

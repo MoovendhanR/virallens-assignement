@@ -18,11 +18,11 @@ describe('new versions replace old ones', () => {
   beforeAll(async () => {
     const app = await setup();
     ({ agent: alice } = await signUp(app, 'Alice'));
-    docId = await upload(alice, sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+    docId = await upload(alice, sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
     const first = await ask(alice, 'What is the waiting period for illnesses?');
     expect(first.message.content).toMatch(/30 days/);
     firstAnswerConversation = first.conversationId;
-    await upload(alice, sample('northwind-handbook-v2.pdf'), 'northwind-handbook.pdf', docId);
+    await upload(alice, sample('v2/northwind-handbook.pdf'), 'northwind-handbook.pdf', docId);
   });
 
   it('answers from the new version only', async () => {
@@ -52,16 +52,16 @@ describe('new versions replace old ones', () => {
   });
 
   it('rejects re-uploading an identical file and asks before treating a same-name file as new', async () => {
-    const same = await alice.post('/api/documents').field('documentId', docId).attach('file', sample('northwind-handbook-v2.pdf'), 'x.pdf');
+    const same = await alice.post('/api/documents').field('documentId', docId).attach('file', sample('v2/northwind-handbook.pdf'), 'x.pdf');
     expect(same.status).toBe(409);
     expect(same.body.code).toBe('UNCHANGED');
-    const clash = await alice.post('/api/documents').attach('file', sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+    const clash = await alice.post('/api/documents').attach('file', sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
     expect(clash.status).toBe(409);
     expect(clash.body).toMatchObject({ code: 'SAME_NAME', documentId: docId });
     const both = await alice
       .post('/api/documents')
       .field('keepBoth', 'true')
-      .attach('file', sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+      .attach('file', sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
     expect(both.status).toBe(202);
   });
 });
@@ -74,7 +74,7 @@ describe('deleting', () => {
   beforeAll(async () => {
     const app = await setup();
     ({ agent: alice } = await signUp(app, 'Alice'));
-    docId = await upload(alice, sample('northwind-handbook-v1.pdf'), 'northwind-handbook.pdf');
+    docId = await upload(alice, sample('v1/northwind-handbook.pdf'), 'northwind-handbook.pdf');
     ({ conversationId } = await ask(alice, 'What is the waiting period for illnesses?'));
   });
 
@@ -100,7 +100,7 @@ describe('deleting', () => {
   });
 
   it('deleting the account removes everything the user had', async () => {
-    await upload(alice, sample('northwind-handbook-v2.pdf'), 'handbook.pdf');
+    await upload(alice, sample('v2/northwind-handbook.pdf'), 'handbook.pdf');
     const wrong = await alice.delete('/api/auth/me').send({ password: 'not-my-password' });
     expect(wrong.status).toBe(401);
     expect((await alice.delete('/api/auth/me').send({ password: 'correct-horse-battery' })).status).toBe(204);
